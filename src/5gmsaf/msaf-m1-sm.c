@@ -133,7 +133,6 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
     static const nf_server_interface_metadata_t *m1_servercertificatesprovisioning_api = &m1_servercertificatesprovisioning_api_metadata;
     static const nf_server_interface_metadata_t *m1_metricsreportingprovisioning_api = &m1_metricsreportingprovisioning_api_metadata;
     static const nf_server_interface_metadata_t *m1_consumptionreportingprovisioning_api = &m1_consumptionreportingprovisioning_api_metadata;
-    static const nf_server_interface_metadata_t *m3_contenthostingprovisioning_api = &m3_contenthostingprovisioning_api_metatdata;
     static const nf_server_interface_metadata_t *m1_policytemplatesprovisioning_api = &m1_policytemplatesprovisioning_api_metadata;
     static const nf_server_interface_metadata_t *maf_management_api = &maf_management_api_metadata;
     const nf_server_app_metadata_t *app_meta = msaf_app_metadata();
@@ -233,12 +232,6 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
                                                         ogs_list_init(&as_state->purge_content_hosting_cache);
 
                                                     ogs_list_add(&as_state->purge_content_hosting_cache, purge_cache);
-                                                } else {
-                                                    char *err;
-                                                    err = ogs_msprintf("Provisioning Session [%s] is not assigned to an Application Server", message->h.resource.component[1]);
-                                                    ogs_error("%s", err);
-                                                    ogs_assert(true == nf_server_send_error(stream, 500, 3, message, "Provisioning session is not assigned to an Application Server.", err, NULL, NULL, m1_contenthostingprovisioning_api, app_meta));
-                                                    ogs_free(err);
                                                 }
                                             }
                                         } else {
@@ -2027,20 +2020,12 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
                                         int purged_items_from_as = 0;
                                         cJSON *number_of_cache_entries;
 
-                                        for (hi = ogs_hash_first(request->http.headers); hi; hi = ogs_hash_next(hi)) {
+                                        for (hi = ogs_hash_first(response->http.headers); hi; hi = ogs_hash_next(hi)) {
                                             if (!ogs_strcasecmp(ogs_hash_this_key(hi), OGS_SBI_CONTENT_TYPE)) {
                                                 if (ogs_strcasecmp(ogs_hash_this_val(hi), "application/json")) {
-                                                    char *err;
-                                                    const char *type;
-                                                    type = ogs_hash_this_val(hi);
-                                                    err = ogs_msprintf( "Unsupported Media Type: received type: %s, should have been application/x-www-form-urlencoded", type);
-                                                    ogs_error("%s", err);
-
-                                                    ogs_assert(true == nf_server_send_error(stream, 415, 2, message, "Provisioning session does not exist.", err, NULL, NULL, m3_contenthostingprovisioning_api, app_meta));
-                                                    ogs_free(err);
-                                                    ogs_sbi_message_free(message);
-                                                    ogs_free(message);
-                                                    return;
+                                                    /* There is no M1 stream here: log it and count no entries. */
+                                                    ogs_error("Application Server [%s] answered a cache purge with %s, not application/json",
+                                                              as_state->application_server->canonicalHostname, (const char*)ogs_hash_this_val(hi));
                                                 }
                                             }
                                         }
@@ -2070,7 +2055,7 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
 
                                         purge_node->m1_purge_info->refs--;
                                         ogs_debug(" After decrement, M1 List Purge refs: %d, Event Purge node refs: %d ", content_hosting_cache->m1_purge_info->refs, purge_node->m1_purge_info->refs);
-                                        if (!purge_node->m1_purge_info->refs) {
+                                        if (!purge_node->m1_purge_info->refs && !purge_node->m1_purge_info->responded) {
                                             //  send M1 response with total from purge_node->m1_purge_info->purged_entries_total
                                             //  ogs_free(purge_node->m1_purge_info);
                                             ogs_sbi_response_t *response;
@@ -2085,11 +2070,11 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
                                             ogs_assert(response);
                                             ogs_assert(true == ogs_sbi_server_send_response(purge_node->m1_purge_info->m1_stream, response));
 
-                                            if (content_hosting_cache->m1_purge_info) ogs_free(content_hosting_cache->m1_purge_info);
-                                            if (content_hosting_cache->provisioning_session_id) ogs_free(content_hosting_cache->provisioning_session_id);
-                                            if (content_hosting_cache->purge_regex) ogs_free(content_hosting_cache->purge_regex);
-                                            ogs_free(content_hosting_cache);
                                         }
+                                        if (!content_hosting_cache->m1_purge_info->refs) ogs_free(content_hosting_cache->m1_purge_info);
+                                        if (content_hosting_cache->provisioning_session_id) ogs_free(content_hosting_cache->provisioning_session_id);
+                                        if (content_hosting_cache->purge_regex) ogs_free(content_hosting_cache->purge_regex);
+                                        ogs_free(content_hosting_cache);
                                         msaf_application_server_state_log(&as_state->purge_content_hosting_cache, "Purge Content Hosting Cache list");
 
                                     }
@@ -2098,7 +2083,6 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
 
                                 if ((response->status == 400) || (response->status == 404) || (response->status == 413) || (response->status == 414) || (response->status == 415) || (response->status == 422) || (response->status == 500) || (response->status == 503)) {
                                     char *error;
-                                    purge_resource_id_node_t *content_hosting_cache, *next = NULL;
                                     cJSON *purge_cache_err = NULL;
                                     if (response->http.content) {
                                         purge_cache_err = cJSON_Parse(response->http.content);
@@ -2134,33 +2118,20 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
                                     }
 
 
-                                    ogs_assert(true == nf_server_send_error( purge_node->m1_purge_info->m1_stream,
-                                                response->status, 3, &purge_node->m1_purge_info->m1_message, "Problem occured during cache purge", error, purge_cache_err, NULL, m1_contenthostingprovisioning_api, app_meta));
+                                    /* Every Application Server of this purge shares m1_purge_info: answer M1 once
+                                     * and free it when the last of them has replied. */
+                                    if (!purge_node->m1_purge_info->responded) {
+                                        ogs_assert(true == nf_server_send_error( purge_node->m1_purge_info->m1_stream,
+                                                    response->status, 3, &purge_node->m1_purge_info->m1_message, "Problem occured during cache purge", error, purge_cache_err, NULL, m1_contenthostingprovisioning_api, app_meta));
+                                        purge_node->m1_purge_info->responded = true;
+                                    }
                                     ogs_free(error);
 
-                                    ogs_list_for_each_safe(&as_state->purge_content_hosting_cache, next, content_hosting_cache) {
-                                        if (purge_node->purge_regex) {
-                                            if (!strcmp(content_hosting_cache->provisioning_session_id, purge_node->provisioning_session_id) && !strcmp(content_hosting_cache->purge_regex, purge_node->purge_regex)) {
-
-                                                ogs_list_remove(&as_state->purge_content_hosting_cache, content_hosting_cache);
-                                                ogs_debug("M1 List Purge refs: %d, Event Purge node refs: %d ", content_hosting_cache->m1_purge_info->refs, purge_node->m1_purge_info->refs);
-                                                if (content_hosting_cache->m1_purge_info) ogs_free(content_hosting_cache->m1_purge_info);
-                                                if (content_hosting_cache->provisioning_session_id) ogs_free(content_hosting_cache->provisioning_session_id);
-                                                if (content_hosting_cache->purge_regex) ogs_free(content_hosting_cache->purge_regex);
-                                                ogs_free(content_hosting_cache);
-
-                                            }
-                                        } else if (!strcmp(content_hosting_cache->provisioning_session_id, purge_node->provisioning_session_id)) {
-
-                                            ogs_list_remove(&as_state->purge_content_hosting_cache, content_hosting_cache);
-                                            ogs_debug("M1 List Purge refs: %d, Event Purge node refs: %d ", content_hosting_cache->m1_purge_info->refs, purge_node->m1_purge_info->refs);
-                                            if (content_hosting_cache->m1_purge_info) ogs_free(content_hosting_cache->m1_purge_info);
-                                            if (content_hosting_cache->provisioning_session_id) ogs_free(content_hosting_cache->provisioning_session_id);
-                                            if (content_hosting_cache->purge_regex) ogs_free(content_hosting_cache->purge_regex);
-                                            ogs_free(content_hosting_cache);
-
-                                        }
-                                    }
+                                    ogs_list_remove(&as_state->purge_content_hosting_cache, purge_node);
+                                    if (--purge_node->m1_purge_info->refs == 0) ogs_free(purge_node->m1_purge_info);
+                                    if (purge_node->provisioning_session_id) ogs_free(purge_node->provisioning_session_id);
+                                    if (purge_node->purge_regex) ogs_free(purge_node->purge_regex);
+                                    ogs_free(purge_node);
 
                                     if (purge_cache_err) cJSON_Delete(purge_cache_err);
                                 }
