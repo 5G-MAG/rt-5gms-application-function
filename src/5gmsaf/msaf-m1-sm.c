@@ -133,7 +133,6 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
     static const nf_server_interface_metadata_t *m1_servercertificatesprovisioning_api = &m1_servercertificatesprovisioning_api_metadata;
     static const nf_server_interface_metadata_t *m1_metricsreportingprovisioning_api = &m1_metricsreportingprovisioning_api_metadata;
     static const nf_server_interface_metadata_t *m1_consumptionreportingprovisioning_api = &m1_consumptionreportingprovisioning_api_metadata;
-    static const nf_server_interface_metadata_t *m3_contenthostingprovisioning_api = &m3_contenthostingprovisioning_api_metatdata;
     static const nf_server_interface_metadata_t *m1_policytemplatesprovisioning_api = &m1_policytemplatesprovisioning_api_metadata;
     static const nf_server_interface_metadata_t *maf_management_api = &maf_management_api_metadata;
     const nf_server_app_metadata_t *app_meta = msaf_app_metadata();
@@ -2027,20 +2026,12 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
                                         int purged_items_from_as = 0;
                                         cJSON *number_of_cache_entries;
 
-                                        for (hi = ogs_hash_first(request->http.headers); hi; hi = ogs_hash_next(hi)) {
+                                        for (hi = ogs_hash_first(response->http.headers); hi; hi = ogs_hash_next(hi)) {
                                             if (!ogs_strcasecmp(ogs_hash_this_key(hi), OGS_SBI_CONTENT_TYPE)) {
                                                 if (ogs_strcasecmp(ogs_hash_this_val(hi), "application/json")) {
-                                                    char *err;
-                                                    const char *type;
-                                                    type = ogs_hash_this_val(hi);
-                                                    err = ogs_msprintf( "Unsupported Media Type: received type: %s, should have been application/x-www-form-urlencoded", type);
-                                                    ogs_error("%s", err);
-
-                                                    ogs_assert(true == nf_server_send_error(stream, 415, 2, message, "Provisioning session does not exist.", err, NULL, NULL, m3_contenthostingprovisioning_api, app_meta));
-                                                    ogs_free(err);
-                                                    ogs_sbi_message_free(message);
-                                                    ogs_free(message);
-                                                    return;
+                                                    /* There is no M1 stream here: log it and count no entries. */
+                                                    ogs_error("Application Server [%s] answered a cache purge with %s, not application/json",
+                                                              as_state->application_server->canonicalHostname, (const char*)ogs_hash_this_val(hi));
                                                 }
                                             }
                                         }
