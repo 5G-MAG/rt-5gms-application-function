@@ -100,13 +100,14 @@ msaf_application_server_state_update( msaf_provisioning_session_t *provisioning_
             ogs_list_for_each_safe(certs, next_node, node) {
                 int upload_cert = 1;
                 resource_id_node_t *cur_cert;
-                /* Check if the certificate is already uploaded */
-                ogs_list_for_each(as_state->current_certificates, cur_cert) {
-                    if (!strcmp(node->state, cur_cert->state)) {
-                        upload_cert = 0;
-                        break;
+                /* Check if the certificate is already uploaded. There is no list until the AS has answered. */
+                if (as_state->current_certificates) {
+                    ogs_list_for_each(as_state->current_certificates, cur_cert) {
+                        if (!strcmp(node->state, cur_cert->state)) {
+                            upload_cert = 0;
+                            break;
+                        }
                     }
-
                 }
                 /* If there is a new certificate for this AS, upload it */
                 if (upload_cert) {
