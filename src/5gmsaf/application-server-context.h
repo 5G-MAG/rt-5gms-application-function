@@ -53,6 +53,7 @@ typedef struct application_server_state_node_s {
 typedef struct m1_purge_information_s {
     int refs;
     int purged_entries_total;
+    bool responded;     /* the M1 request has been answered */
 
     ogs_sbi_stream_t *m1_stream;
     ogs_sbi_message_t m1_message;
