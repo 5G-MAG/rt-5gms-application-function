@@ -232,12 +232,6 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
                                                         ogs_list_init(&as_state->purge_content_hosting_cache);
 
                                                     ogs_list_add(&as_state->purge_content_hosting_cache, purge_cache);
-                                                } else {
-                                                    char *err;
-                                                    err = ogs_msprintf("Provisioning Session [%s] is not assigned to an Application Server", message->h.resource.component[1]);
-                                                    ogs_error("%s", err);
-                                                    ogs_assert(true == nf_server_send_error(stream, 500, 3, message, "Provisioning session is not assigned to an Application Server.", err, NULL, NULL, m1_contenthostingprovisioning_api, app_meta));
-                                                    ogs_free(err);
                                                 }
                                             }
                                         } else {
