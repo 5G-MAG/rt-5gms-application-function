@@ -223,7 +223,7 @@ msaf_context_service_access_information_create(msaf_provisioning_session_t *prov
     /* Create SAI */
     service_access_information = msaf_api_service_access_information_resource_create(
                 msaf_strdup(provisioning_session->provisioningSessionId),
-                msaf_api_provisioning_session_type_VAL_DOWNLINK,
+                provisioning_session->provisioningSessionType,
                 streaming_access,
                 ccrc /* client_consumption_reporting_configuration */,
                 dpic /* dynamic_policy */,

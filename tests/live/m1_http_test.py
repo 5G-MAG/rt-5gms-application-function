@@ -30,6 +30,9 @@ import unittest
 M1_ADDRESS = '127.0.0.23'      # msaf.m1 of the generated configuration
 M1_PORT = 7777
 M1_BASE_PATH = '/3gpp-m1/v2'
+M5_ADDRESS = '127.0.0.24'      # msaf.m5 of the generated configuration
+M5_PORT = 7777
+M5_BASE_PATH = '/3gpp-m5/v2'
 REQUEST_TIMEOUT_SECONDS = 5    # an unanswered request is a failure, not a hang
 START_TIMEOUT_SECONDS = 15     # time for the daemon to start listening on M1
 DAEMON_POLL_SECONDS = 0.2
@@ -40,6 +43,22 @@ JSON_CONTENT_TYPE = 'application/json'
 CERT_STORE_ASSIGNMENT = re.compile(r'^cert_store=.*$', re.MULTILINE)
 
 PROVISIONING_SESSION = {'provisioningSessionType': 'DOWNLINK', 'aspId': 'asp-1', 'appId': 'app-1'}
+
+CONTENT_HOSTING_CONFIGURATION = {
+    'name': 'content',
+    'ingestConfiguration': {
+        'pull': True,
+        'protocol': 'urn:3gpp:5gms:content-protocol:http-pull-ingest',
+        'baseURL': 'http://origin.example.com/',
+    },
+    'distributionConfigurations': [{
+        'entryPoint': {
+            'relativePath': 'manifest.mpd',
+            'contentType': 'application/dash+xml',
+            'profiles': ['urn:mpeg:dash:profile:isoff-live:2011'],
+        },
+    }],
+}
 
 METRICS_REPORTING_CONFIGURATION = {
     'scheme': 'urn:3GPP:ns:PSS:DASH:QM10',
@@ -121,14 +140,21 @@ class M1DaemonTestCase(unittest.TestCase):
 
     def request(self, method, path, body=None, content_type=None):
         """Send one M1 request and return the Answer. The path is relative to the M1 base path."""
+        return self._send(M1_ADDRESS, M1_PORT, M1_BASE_PATH + path, method, body, content_type)
+
+    def request_m5(self, method, path):
+        """Send one M5 request and return the Answer. The path is relative to the M5 base path."""
+        return self._send(M5_ADDRESS, M5_PORT, M5_BASE_PATH + path, method, None, None)
+
+    def _send(self, address, port, path, method, body, content_type):
         headers = {}
         payload = None
         if body is not None:
             payload = body if isinstance(body, (bytes, str)) else json.dumps(body)
             headers['Content-Type'] = content_type or JSON_CONTENT_TYPE
-        connection = http.client.HTTPConnection(M1_ADDRESS, M1_PORT, timeout=REQUEST_TIMEOUT_SECONDS)
+        connection = http.client.HTTPConnection(address, port, timeout=REQUEST_TIMEOUT_SECONDS)
         try:
-            connection.request(method, M1_BASE_PATH + path, body=payload, headers=headers)
+            connection.request(method, path, body=payload, headers=headers)
             return Answer(connection.getresponse())
         finally:
             connection.close()
@@ -139,8 +165,8 @@ class M1DaemonTestCase(unittest.TestCase):
         self.assertTrue(location.startswith(M1_BASE_PATH), location)
         return location[len(M1_BASE_PATH):]
 
-    def create_provisioning_session(self):
-        answer = self.request('POST', '/provisioning-sessions', PROVISIONING_SESSION)
+    def create_provisioning_session(self, session_type='DOWNLINK'):
+        answer = self.request('POST', '/provisioning-sessions', dict(PROVISIONING_SESSION, provisioningSessionType=session_type))
         self.assertEqual(answer.status, 201)
         return answer.json()['provisioningSessionId']
 
@@ -189,6 +215,22 @@ class MetricsReportingConfigurationTest(M1DaemonTestCase):
 
         self.assertEqual(answer.status, 204)
         self.assertEqual(answer.body, b'')
+
+
+class ServiceAccessInformationTest(M1DaemonTestCase):
+
+    def test_it_reports_the_type_of_the_provisioning_session(self):
+        # Table 11.2.3.1-1 of TS 26.512 V17.10.0: provisioningSessionType is 'The type of Provisioning Session.'
+        for session_type in ('DOWNLINK', 'UPLINK'):
+            session_id = self.create_provisioning_session(session_type)
+            answer = self.request('POST', '/provisioning-sessions/%s/content-hosting-configuration' % session_id,
+                                  CONTENT_HOSTING_CONFIGURATION)
+            self.assertEqual(answer.status, 201)
+
+            answer = self.request_m5('GET', '/service-access-information/%s' % session_id)
+
+            self.assertEqual(answer.status, 200)
+            self.assertEqual(answer.json()['provisioningSessionType'], session_type)
 
 
 if __name__ == '__main__':
