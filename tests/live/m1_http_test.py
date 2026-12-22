@@ -180,6 +180,16 @@ class MetricsReportingConfigurationTest(M1DaemonTestCase):
             self.assertEqual(answer.json()['samplePercentage'], sample_percentage)
             self.assertTrue(path.endswith('/' + answer.json()['metricsReportingConfigurationId']))
 
+    def test_an_update_is_answered_with_204(self):
+        # TS26512_M1_MetricsReportingProvisioning.yaml V17.10.0: the PUT of a Metrics Reporting Configuration answers 204 or 404;
+        # clause C.1 of the same document gives the OpenAPI definition precedence where it differs from the procedures (200)
+        path = self.create_metrics_configuration()
+
+        answer = self.request('PUT', path, dict(METRICS_REPORTING_CONFIGURATION, samplePercentage=25))
+
+        self.assertEqual(answer.status, 204)
+        self.assertEqual(answer.body, b'')
+
 
 if __name__ == '__main__':
     unittest.main()

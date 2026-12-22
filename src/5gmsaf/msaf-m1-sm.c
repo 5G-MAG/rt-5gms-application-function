@@ -1234,9 +1234,10 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
                                                         ogs_debug("SAI cache cleared for provisioning session [%s]", message->h.resource.component[1]);
                                                     }
 
+                                                    /* TS26512_M1_MetricsReportingProvisioning.yaml: the PUT answers 204 (annex C.1 gives it precedence over the 200 of clause 4.3.9.4) */
                                                     ogs_sbi_response_t *response = nf_server_new_response(NULL, NULL, 0, NULL, 0, NULL, api, app_meta);
                                                     ogs_assert(response);
-                                                    nf_server_populate_response(response, 0, NULL, 200);
+                                                    nf_server_populate_response(response, 0, NULL, 204);
                                                     ogs_assert(true == ogs_sbi_server_send_response(stream, response));
                                                 } else {
                                                     char *err = ogs_msprintf("Failed to update Metrics Reporting Configuration [%s]", metrics_reporting_configuration_id);
