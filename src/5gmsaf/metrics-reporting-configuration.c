@@ -131,7 +131,13 @@ int update_metrics_configuration(msaf_metrics_reporting_configuration_t *existin
         if (updated_config->metrics_reporting_configuration_id) {
             ogs_free(updated_config->metrics_reporting_configuration_id);
         }
-        updated_config->metrics_reporting_configuration_id = msaf_strdup(existing_metrics_config->config->metrics_reporting_configuration_id);
+        /*
+         * The identifier string of the existing configuration is the key of the map of the Provisioning Session (see
+         * process_and_map_metrics_reporting_configuration()), so the updated configuration takes that very string over:
+         * a copy would leave the key pointing at memory that is freed with the old configuration below.
+         */
+        updated_config->metrics_reporting_configuration_id = existing_metrics_config->config->metrics_reporting_configuration_id;
+        existing_metrics_config->config->metrics_reporting_configuration_id = NULL;
     }
 
     msaf_api_metrics_reporting_configuration_free(existing_metrics_config->config);

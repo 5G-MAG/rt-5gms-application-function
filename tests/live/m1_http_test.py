@@ -41,6 +41,14 @@ CERT_STORE_ASSIGNMENT = re.compile(r'^cert_store=.*$', re.MULTILINE)
 
 PROVISIONING_SESSION = {'provisioningSessionType': 'DOWNLINK', 'aspId': 'asp-1', 'appId': 'app-1'}
 
+METRICS_REPORTING_CONFIGURATION = {
+    'scheme': 'urn:3GPP:ns:PSS:DASH:QM10',
+    'samplingPeriod': 10,
+    'reportingInterval': 10,
+    'samplePercentage': 50,
+    'metrics': ['urn:3GPP:ns:PSS:DASH:QM10#HTTPList'],
+}
+
 
 def required_environment(name):
     value = os.environ.get(name)
@@ -125,6 +133,12 @@ class M1DaemonTestCase(unittest.TestCase):
         finally:
             connection.close()
 
+    def path_of(self, answer):
+        """The path (relative to the M1 base path) in the Location header of a creation answer."""
+        location = answer.headers['location']
+        self.assertTrue(location.startswith(M1_BASE_PATH), location)
+        return location[len(M1_BASE_PATH):]
+
     def create_provisioning_session(self):
         answer = self.request('POST', '/provisioning-sessions', PROVISIONING_SESSION)
         self.assertEqual(answer.status, 201)
@@ -144,6 +158,27 @@ class UnansweredRequestTest(M1DaemonTestCase):
         answer = self.request('GET', '/provisioning-sessions/some-id/a/b/c')
         self.assertEqual(answer.status, 404)
         self.assertIsNone(self.daemon.poll(), 'the daemon is still running')
+
+
+class MetricsReportingConfigurationTest(M1DaemonTestCase):
+
+    def create_metrics_configuration(self):
+        session_id = self.create_provisioning_session()
+        answer = self.request('POST', '/provisioning-sessions/%s/metrics-reporting-configurations' % session_id,
+                              METRICS_REPORTING_CONFIGURATION)
+        self.assertEqual(answer.status, 201)
+        return self.path_of(answer)
+
+    def test_the_configuration_is_still_there_after_an_update(self):
+        path = self.create_metrics_configuration()
+
+        for sample_percentage in (25, 10):      # the second update goes through the resource that the first one left behind
+            self.request('PUT', path, dict(METRICS_REPORTING_CONFIGURATION, samplePercentage=sample_percentage))
+
+            answer = self.request('GET', path)
+            self.assertEqual(answer.status, 200)
+            self.assertEqual(answer.json()['samplePercentage'], sample_percentage)
+            self.assertTrue(path.endswith('/' + answer.json()['metricsReportingConfigurationId']))
 
 
 if __name__ == '__main__':
