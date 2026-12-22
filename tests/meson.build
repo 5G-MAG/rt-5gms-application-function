@@ -8,3 +8,4 @@
 #
 
 subdir('msaf')
+subdir('live')

@@ -170,7 +170,7 @@ msaf_config_source = '''
 
 msaf_include = include_directories('.')
 
-executable('open5gs-msafd',
+msafd_exe = executable('open5gs-msafd',
     sources : msaf_sources,
     c_args : '-DDEFAULT_CONFIG_FILENAME="@0@/msaf.yaml"'.format(open5gs_sysconfdir),
     include_directories : srcinc,
@@ -184,5 +184,6 @@ conf_configuration.set('default-certmgr', get_option('prefix') / self_signed_cer
 conf_configuration.set('data-collection-dir', get_option('prefix') / get_option('localstatedir') / 'log' / 'open5gs' / 'reports')
 foreach conf_file : msaf_config_source
     gen = configure_file(input : conf_file + '.in', configuration : conf_configuration, output : conf_file)
+    msaf_generated_config = gen
     meson.add_install_script(python3_exe, '-c', install_conf.format(gen, open5gs_sysconfdir))
 endforeach

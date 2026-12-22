@@ -1058,6 +1058,25 @@ void msaf_m1_state_functional(ogs_fsm_t *s, msaf_event_t *e)
                                 ogs_free(err);
                             }
                             if (provisioning_session) cJSON_Delete(provisioning_session);
+                        } else {
+                            char *err;
+                            const char *title;
+                            int status;
+
+                            if (message->h.resource.component[1]) {
+                                /* a path that is deeper than any resource of this API */
+                                status = 404;
+                                title = "Target not yet supported.";
+                                err = ogs_msprintf("Method [%s]: Target [%s] not yet supported.", message->h.method, message->h.resource.component[0]);
+                            } else {
+                                /* the collection: no operation of the Provisioning Sessions API reads it (Table 7.2.2-1 of TS 26.512) */
+                                status = 405;
+                                title = "Method not allowed.";
+                                err = ogs_msprintf("Method [%s] not allowed for the collection of Provisioning Sessions.", message->h.method);
+                            }
+                            ogs_error("%s", err);
+                            ogs_assert(true == nf_server_send_error(stream, status, 0, message, title, err, NULL, NULL, m1_provisioningsession_api, app_meta));
+                            ogs_free(err);
                         }
                         break;
 
