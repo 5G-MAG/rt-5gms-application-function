@@ -753,7 +753,8 @@ static bool create_msaf_na_sess_and_send_response(msaf_network_assistance_sessio
     ogs_sbi_response_t *response;
     cJSON *nas_json;
     char *response_body;
-    int response_code = 200;
+    char *location;
+    int response_code = 201;
     ogs_uuid_get(&uuid);
     ogs_uuid_format(id, &uuid);
 
@@ -767,7 +768,9 @@ static bool create_msaf_na_sess_and_send_response(msaf_network_assistance_sessio
 
     na_sess->na_sess_created = time(NULL);
 
-    response = nf_server_new_response(NULL, "application/json", 0, NULL, msaf_self()->config.server_response_cache_control->m5_service_access_information_response_max_age, NULL,na_sess->metadata->create_event->nf_server_interface_metadata, na_sess->metadata->create_event->app_meta);
+    location = child_resource_location(na_sess->metadata->create_event->message->h.uri, id);
+
+    response = nf_server_new_response(location, "application/json", 0, NULL, msaf_self()->config.server_response_cache_control->m5_service_access_information_response_max_age, NULL,na_sess->metadata->create_event->nf_server_interface_metadata, na_sess->metadata->create_event->app_meta);
 
     ogs_assert(response);
 
@@ -791,6 +794,7 @@ static bool create_msaf_na_sess_and_send_response(msaf_network_assistance_sessio
 
     cJSON_Delete(nas_json);
     cJSON_free(response_body);
+    ogs_free(location);
     ogs_sbi_header_free(&response->h);
 
     return true;

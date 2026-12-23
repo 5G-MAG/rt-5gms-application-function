@@ -155,6 +155,26 @@ static void test_utilities_str_to_bitrate_bad_number(abts_case *tc, void *data)
     ABTS_PTR_NOTNULL(tc, err);
 }
 
+/* Test the Location of a created resource when the collection URI has no trailing slash */
+static void test_utilities_child_resource_location_no_trailing_slash(abts_case *tc, void *data)
+{
+    char *location = child_resource_location("http://af.example/3gpp-m5/v2/network-assistance", "abc");
+
+    ABTS_PTR_NOTNULL(tc, location);
+    ABTS_STR_EQUAL(tc, "http://af.example/3gpp-m5/v2/network-assistance/abc", location);
+    ogs_free(location);
+}
+
+/* Test the Location of a created resource when the collection URI ends in a slash, as the OpenAPI path /network-assistance/ does */
+static void test_utilities_child_resource_location_trailing_slash(abts_case *tc, void *data)
+{
+    char *location = child_resource_location("http://af.example/3gpp-m5/v2/network-assistance/", "abc");
+
+    ABTS_PTR_NOTNULL(tc, location);
+    ABTS_STR_EQUAL(tc, "http://af.example/3gpp-m5/v2/network-assistance/abc", location);
+    ogs_free(location);
+}
+
 static struct {
     void (*func)(abts_case *tc, void *data);
 } test_cases[] = {
@@ -168,7 +188,11 @@ static struct {
     {test_utilities_str_to_bitrate_bad_units},
     {test_utilities_str_to_bitrate_no_number},
     {test_utilities_str_to_bitrate_int_number},
-    {test_utilities_str_to_bitrate_bad_number}
+    {test_utilities_str_to_bitrate_bad_number},
+
+    /* child_resource_location() tests */
+    {test_utilities_child_resource_location_no_trailing_slash},
+    {test_utilities_child_resource_location_trailing_slash}
 };
 
 abts_suite *test_utilities(abts_suite *suite)

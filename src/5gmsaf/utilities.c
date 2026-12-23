@@ -116,6 +116,21 @@ char *rebase_path(const char *base, const char *file)
     return msaf_strdup(file);
 }
 
+/**
+ * Build the URL of a resource that a POST has just created in a collection.
+ *
+ * @param collection_uri The URI of the request, with or without a trailing slash.
+ * @param id The identifier that the new resource was given.
+ * @return The URL of the new resource as a string that the caller frees with ogs_free().
+ */
+char *child_resource_location(const char *collection_uri, const char *id)
+{
+    size_t length = strlen(collection_uri);
+
+    while (length > 0 && collection_uri[length - 1] == '/') length--;
+    return ogs_msprintf("%.*s/%s", (int)length, collection_uri, id);
+}
+
 long int ascii_to_long(const char *str)
 {
     char *endp = NULL;
